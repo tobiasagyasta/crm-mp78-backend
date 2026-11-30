@@ -290,9 +290,9 @@ class DailySheet(BaseSheet):
         headers = self._get_headers()
         header_colors = {
             'Date': DATE_FILL, 'GoFood': GOJEK_FILL, 'GO-PAY QRIS': GOJEK_FILL,
-            'Gojek Net': GOJEK_FILL, 'Gojek Mutation': GOJEK_FILL,
+            'Gojek Net': GOJEK_FILL,
             'Gojek Difference': DIFFERENCE_FILL, 'GrabFood': GRAB_FILL, 'GrabOVO': GRAB_FILL,
-            'Grab Net': GRAB_FILL, 'Grab Net (ac)': GRAB_FILL, 'Grab Pencairan': GRAB_FILL, 'Grab Mutation': GRAB_FILL,
+            'Grab Net': GRAB_FILL, 'Grab Net (ac)': GRAB_FILL, 'Grab Pencairan': GRAB_FILL,
             'Grab Difference': DIFFERENCE_FILL,
             'Gojek Net (ac)': GOJEK_FILL, 'Grab Net (ac)': GRAB_FILL,
             'Gofood Commission': GOJEK_FILL, 'Gojek Net Mutation (ac)': GOJEK_FILL,
@@ -301,10 +301,10 @@ class DailySheet(BaseSheet):
             'Shopee Net (ac)': SHOPEE_FILL, 'ShopeePay Net (ac)': SHOPEEPAY_FILL,
             'Tiktok Net (ac)': TIKTOK_FILL, 'Qpon Net (ac)': TIKTOK_FILL,
             'Webshop Net (ac)': TIKTOK_FILL,
-            'Shopee Net': SHOPEE_FILL, 'Shopee Mutation': SHOPEE_FILL, 'Shopee Difference': DIFFERENCE_FILL,
-            'ShopeePay Net': SHOPEEPAY_FILL, 'ShopeePay Mutation': SHOPEEPAY_FILL, 'ShopeePay Difference': DIFFERENCE_FILL,
+            'Shopee Net': SHOPEE_FILL, 'Shopee Difference': DIFFERENCE_FILL,
+            'ShopeePay Net': SHOPEEPAY_FILL, 'ShopeePay Difference': DIFFERENCE_FILL,
             'Tiktok Net': TIKTOK_FILL, 'Tiktok Pencairan': TIKTOK_FILL, 'Tiktok Settlement Time': TIKTOK_FILL,
-            'Qpon Net': TIKTOK_FILL, 'Qpon Mutation': TIKTOK_FILL, 'Qpon Difference': DIFFERENCE_FILL,
+            'Qpon Net': TIKTOK_FILL, 'Qpon Difference': DIFFERENCE_FILL,
             'Webshop Net': TIKTOK_FILL,
             'Maxim Net': TIKTOK_FILL,
             'UV': PatternFill(start_color='35F0F0', end_color='35F0F0', fill_type='solid'),
@@ -338,6 +338,9 @@ class DailySheet(BaseSheet):
                 cell = self.ws.cell(row=current_row, column=col, value=value)
                 if isinstance(value, (int, float)) and col > 1:
                     cell.number_format = '#,##0'
+
+                if headers[col-1].endswith(' Mutation'):
+                    cell.fill = YELLOW_FILL
 
                 # Apply conditional formatting for difference columns
                 if headers[col-1] in ['Gojek Difference', 'Grab Difference', 'Shopee Difference', 'ShopeePay Difference', 'Qpon Difference']:
