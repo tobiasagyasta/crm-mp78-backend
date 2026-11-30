@@ -1,3 +1,5 @@
+from decimal import Decimal, ROUND_HALF_UP
+
 from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 from app.services.excel_export.base_sheet import BaseSheet
@@ -342,14 +344,23 @@ class DailySheet(BaseSheet):
                 if headers[col-1].endswith(' Mutation'):
                     cell.fill = YELLOW_FILL
 
-                # Apply conditional formatting for difference columns
-                if headers[col-1] in ['Gojek Difference', 'Grab Difference', 'Shopee Difference', 'ShopeePay Difference', 'Qpon Difference']:
-                    if value is not None:
-                        if value > 0:
-                            cell.fill = PatternFill(start_color='C6EFCE', end_color='C6EFCE', fill_type='solid')  # Light green
-                        elif value < 0:
-                            cell.fill = PatternFill(start_color='FFC7CE', end_color='FFC7CE', fill_type='solid')  # Light red
+                if headers[col-1].endswith(' Difference'):
+                    self._format_difference(cell, highlight=True)
             current_row += 1
+
+    @staticmethod
+    def _format_difference(cell, *, highlight=False):
+        if cell.value is None:
+            return
+        displayed = Decimal(str(cell.value)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        if not displayed:
+            cell.number_format = '#,##0;#,##0;0'  # Suppress the minus sign on a rounded zero.
+            return
+        places = max(0, -displayed.normalize().as_tuple().exponent)
+        cell.number_format = '#,##0' + ('.' + '0' * places if places else '')
+        if highlight:
+            color = 'C6EFCE' if displayed > 0 else 'FFC7CE'
+            cell.fill = PatternFill(start_color=color, end_color=color, fill_type='solid')
 
     def _write_grand_total(self):
         headers = self._get_headers()
@@ -371,6 +382,8 @@ class DailySheet(BaseSheet):
             cell.alignment = CENTER_ALIGN
             if isinstance(value, (int, float)):
                 cell.number_format = '#,##0'
+            if headers[col-1].endswith(' Difference'):
+                self._format_difference(cell)
 
     def _write_admin_crosscheck_rows(self):
         headers = self._get_headers()
