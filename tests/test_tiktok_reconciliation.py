@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest import TestCase
 
 from flask import Flask
@@ -30,7 +30,7 @@ class TikTokReconciliationTest(TestCase):
     def payout(self, item, amount, kind='Order'):
         return TiktokDisbursement(
             item_order_id=item, statement_no='1', statement_order_id='1', store_id='s', store_name='s',
-            type=kind, order_creation_date=self.yesterday, order_payment_date=self.day,
+            type=kind, order_creation_date=self.yesterday, order_payment_date=self.day + timedelta(days=4),
             total_settlement_amount=amount, total_commission=0, total_platform_fees=0,
             creator_commission=0, payment_amount=0, refund_amount=0, platform_incentive=0,
             platform_incentive_refunds=0)
@@ -41,7 +41,7 @@ class TikTokReconciliationTest(TestCase):
 
     def credit(self, ref, amount):
         return TikTokMutation(transaction_id=ref, transaksi='TKPD TOKOPEDIA PT', rekening_number=ref,
-                              transaction_type='CR', tanggal=self.day, transaction_amount=amount)
+                              transaction_type='CR', tanggal=self.day + timedelta(days=4), transaction_amount=amount)
 
     def test_summary_and_detail_keep_sources_independent(self):
         db.session.add_all([
@@ -77,6 +77,25 @@ class TikTokReconciliationTest(TestCase):
         db.session.commit()
         self.assertEqual(summary()['status'], 'mismatch')
         self.assertEqual(summary()['disbursement_minus_bank'], '-3.00')
+
+    def test_h_plus_four_crosses_year_without_borrowing_adjacent_payments(self):
+        self.day = date(2026, 12, 31)
+        early = self.payout('other', 99)
+        early.order_payment_date = date(2027, 1, 3)
+        late = self.credit('late', 99)
+        late.tanggal = date(2027, 1, 5)
+        db.session.add_all([self.report('order', 'A', datetime(2026, 12, 31, 23), 50),
+                            self.payout('order', 50), self.credit('on-time', 50), early, late])
+        db.session.commit()
+        days = self.client.get(self.url + '?start_date=2026-12-30&end_date=2027-01-01').get_json()['days']
+        self.assertEqual([(r['date'], r['payout_date'], r['status']) for r in days], [
+            ('2027-01-01', '2027-01-05', 'incomplete'), ('2026-12-31', '2027-01-04', 'matched'),
+            ('2026-12-30', '2027-01-03', 'incomplete')])
+        detail = self.client.get(self.url + '/2026-12-31').get_json()
+        self.assertEqual(detail['day'], days[1])
+        self.assertEqual(detail['outlets'], [dict(outlet_code='A', outlet_net='50.00',
+                                                 disbursement_total='50.00', difference='0.00')])
+        self.assertEqual([c['transaction_id'] for c in detail['bank_credits']], ['on-time'])
 
     def test_empty_and_invalid_requests(self):
         for suffix in ['', '?start_date=2026-11-17', '?start_date=2026-11-17&end_date=2026-11-16',
