@@ -36,8 +36,8 @@ class TikTokReconciliationTest(TestCase):
             platform_incentive_refunds=0)
 
     def report(self, item, outlet, when, amount):
-        return TiktokReport(outlet_order_id=item, outlet_code=outlet, order_time=self.yesterday,
-                            settlement_time=when, net_amount=amount)
+        return TiktokReport(outlet_order_id=item, outlet_code=outlet, order_time=when,
+                            settlement_time=when + timedelta(days=4), net_amount=amount)
 
     def credit(self, ref, amount):
         return TikTokMutation(transaction_id=ref, transaksi='TKPD TOKOPEDIA PT', rekening_number=ref,
@@ -96,6 +96,26 @@ class TikTokReconciliationTest(TestCase):
         self.assertEqual(detail['outlets'], [dict(outlet_code='A', outlet_net='50.00',
                                                  disbursement_total='50.00', difference='0.00')])
         self.assertEqual([c['transaction_id'] for c in detail['bank_credits']], ['on-time'])
+
+    def test_anggrek_net_uses_order_day_for_range_and_detail(self):
+        outlet = 'ANGGREK_NELI__1'
+        pairs = [(13, 17, 479889), (14, 18, 261928), (15, 19, 114125)]
+        for order, payment, net in pairs:
+            when = datetime(2026, 11, order, 19)
+            item = f'order-{order}'
+            payout = self.payout(item, net)
+            payout.order_payment_date = date(2026, 11, payment)
+            db.session.add_all([self.report(item, outlet, when, net), payout])
+        db.session.commit()
+        days = self.client.get(self.url + '?start_date=2026-11-13&end_date=2026-11-15').get_json()['days']
+        self.assertEqual(len(days), 3)
+        for row, (order, payment, net) in zip(days, reversed(pairs)):
+            self.assertEqual((row['date'], row['payout_date']), (f'2026-11-{order}', f'2026-11-{payment}'))
+            amount = f'{net}.00'
+            self.assertEqual((row['outlet_net'], row['disbursement_total']), (amount, amount))
+            detail = self.client.get(self.url + '/' + row['date']).get_json()
+            self.assertEqual(detail['outlets'], [dict(outlet_code=outlet, outlet_net=amount,
+                                                     disbursement_total=amount, difference='0.00')])
 
     def test_empty_and_invalid_requests(self):
         for suffix in ['', '?start_date=2026-11-17', '?start_date=2026-11-17&end_date=2026-11-16',

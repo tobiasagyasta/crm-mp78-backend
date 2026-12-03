@@ -30,22 +30,22 @@ def _difference(left, right):
 
 def daily_rows(start, end):
     sources = (
-        ('outlet_rows', func.date(TiktokReport.settlement_time), TiktokReport.net_amount),
+        ('outlet_rows', func.date(TiktokReport.order_time), TiktokReport.net_amount),
         ('disbursement_rows', TiktokDisbursement.order_payment_date, TiktokDisbursement.total_settlement_amount),
         ('bank_credits', TikTokMutation.tanggal, TikTokMutation.transaction_amount),
     )
     days = defaultdict(dict)
     for name, day, amount in sources:
-        # The API range is in outlet settlement dates. Read payment and bank
-        # dates four calendar days later, then key them back to settlement day.
+        # The API range is in outlet order dates. Read payment and bank
+        # dates four calendar days later, then key them back to order day.
         is_payout = name != 'outlet_rows'
         first, last = (_payout_date(start), _payout_date(end) or date.max) if is_payout else (start, end)
         if first is None:
             continue
         query = _totals(day, amount).filter(day.between(first, last)).group_by(day)
         for key, count, known, total in query:
-            settlement_day = key - PAYOUT_OFFSET if is_payout else key
-            days[str(settlement_day)][name] = (count, round(total, 2) if count == known else None)
+            order_day = key - PAYOUT_OFFSET if is_payout else key
+            days[str(order_day)][name] = (count, round(total, 2) if count == known else None)
 
     rows = []
     for day, values in sorted(days.items(), reverse=True):
@@ -70,7 +70,7 @@ def day_detail(day):
         return None
     payout_day = _payout_date(day)
     code = func.nullif(func.trim(TiktokReport.outlet_code), '')
-    outlet_net = _totals(code, TiktokReport.net_amount).filter(func.date(TiktokReport.settlement_time) == day)
+    outlet_net = _totals(code, TiktokReport.net_amount).filter(func.date(TiktokReport.order_time) == day)
     # Select H+4 payments, attributing by order ID across all report dates.
     payouts = (_totals(code, TiktokDisbursement.total_settlement_amount)
                .select_from(TiktokDisbursement)
