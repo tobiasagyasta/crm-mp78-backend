@@ -10,6 +10,7 @@ from app.models.manual_entry import ManualEntry
 from app.models.shopeepay_reports import ShopeepayReport
 from app.models.bank_mutations import BankMutation
 from app.services.mutation_report_importer import import_mutation_report_bytes
+from app.services.tiktok_reconciliation import daily_rows, day_detail
 from app.models.expense_category import ExpenseCategory
 from app.models.income_category import IncomeCategory
 from app.models.pukis import Pukis
@@ -194,6 +195,30 @@ from app.utils.report_generator import generate_daily_report
 reports_bp = Blueprint('reports', __name__, url_prefix='/reports')
 
 import os
+
+
+@reports_bp.route('/tiktok-reconciliation/daily', methods=['GET'])
+def tiktok_reconciliation_daily():
+    start, end, error = parse_date_range(request.args)
+    if error or not start:
+        return jsonify({'error': error or 'start_date and end_date are required'}), 400
+    status = request.args.get('status')
+    if status is not None and status not in ('matched', 'mismatch', 'incomplete'):
+        return jsonify({'error': 'status must be matched, mismatch, or incomplete'}), 400
+    rows = daily_rows(start, end)
+    return jsonify(days=[row for row in rows if status is None or row['status'] == status])
+
+
+@reports_bp.route('/tiktok-reconciliation/daily/<day>', methods=['GET'])
+def tiktok_reconciliation_detail(day):
+    try:
+        parsed = datetime.strptime(day, '%Y-%m-%d').date()
+    except ValueError:
+        return jsonify({'error': 'day must be in YYYY-MM-DD format'}), 400
+    detail = day_detail(parsed)
+    if detail is None:
+        return jsonify({'error': 'No TikTok activity for this day'}), 404
+    return jsonify(detail)
 
 
 def update_store_ids_batch(store_id_map, platform):
