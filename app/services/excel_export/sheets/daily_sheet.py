@@ -5,7 +5,7 @@ from openpyxl.utils import get_column_letter
 from app.services.excel_export.base_sheet import BaseSheet
 from app.services.excel_export import mpr_calculations as mpr_calc
 from app.services.excel_export.utils.excel_utils import (
-    HEADER_FONT, YELLOW_FILL, CENTER_ALIGN, GOJEK_FILL, GRAB_FILL, SHOPEE_FILL,
+    HEADER_FONT, YELLOW_FILL, LIGHT_RED_FILL, CENTER_ALIGN, GOJEK_FILL, GRAB_FILL, SHOPEE_FILL,
     SHOPEEPAY_FILL, TIKTOK_FILL, CASH_FILL, DATE_FILL, DIFFERENCE_FILL,
     THIN_BORDER, set_column_widths
 )
@@ -342,7 +342,7 @@ class DailySheet(BaseSheet):
                     cell.number_format = '#,##0'
 
                 if headers[col-1].endswith(' Mutation'):
-                    cell.fill = YELLOW_FILL
+                    cell.fill = LIGHT_RED_FILL if value is None else YELLOW_FILL
 
                 if headers[col-1].endswith(' Difference'):
                     self._format_difference(cell, highlight=True)
@@ -436,7 +436,7 @@ class DailySheet(BaseSheet):
             'GoFood': lambda totals, date, minusan_total: self._get_gofood_value(totals),
             'GO-PAY QRIS': lambda totals, date, minusan_total: self._get_gojek_qris_value(totals),
             'Gojek Net': lambda totals, date, minusan_total: self._get_gojek_net_value(totals),
-            'Gojek Mutation': lambda totals, date, minusan_total: totals.get('Gojek_Mutation', 0),
+            'Gojek Mutation': lambda totals, date, minusan_total: totals.get('Gojek_Mutation'),
             'Gojek Net (ac)': lambda totals, date, minusan_total: self._get_gojek_net_ac_value(totals),
             'Gofood Commission': lambda totals, date, minusan_total: self._get_gofood_commission_value(totals),
             'Gojek Net Mutation (ac)': lambda totals, date, minusan_total: self._get_gojek_net_mutation_ac_value(totals),
@@ -452,11 +452,11 @@ class DailySheet(BaseSheet):
             'Grab Commission': lambda totals, date, minusan_total: self._get_grabfood_commission_value(totals),
             'GrabFood x OVO (ac)': lambda totals, date, minusan_total: self._get_grabfood_ovo_ac_value(totals),
             'Shopee Net': lambda totals, date, minusan_total: self._get_shopee_net_value(totals),
-            'Shopee Mutation': lambda totals, date, minusan_total: totals.get('Shopee_Mutation', 0),
+            'Shopee Mutation': lambda totals, date, minusan_total: totals.get('Shopee_Mutation'),
             'Shopee Net (ac)': lambda totals, date, minusan_total: self._get_shopee_net_ac_value(totals),
             'Shopee Difference': lambda totals, date, minusan_total: totals.get('Shopee_Difference', 0),
             'ShopeePay Net': lambda totals, date, minusan_total: self._get_shopeepay_net_value(totals),
-            'ShopeePay Mutation': lambda totals, date, minusan_total: totals.get('ShopeePay_Mutation', 0),
+            'ShopeePay Mutation': lambda totals, date, minusan_total: totals.get('ShopeePay_Mutation'),
             'ShopeePay Net (ac)': lambda totals, date, minusan_total: self._get_shopeepay_net_ac_value(totals),
             'ShopeePay Difference': lambda totals, date, minusan_total: totals.get('ShopeePay_Difference', 0),
             'Tiktok Net': lambda totals, date, minusan_total: totals.get('Tiktok_Net', 0),
