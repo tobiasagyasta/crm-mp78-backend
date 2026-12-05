@@ -5,7 +5,7 @@ from openpyxl.utils import get_column_letter
 from app.services.excel_export.base_sheet import BaseSheet
 from app.services.excel_export import mpr_calculations as mpr_calc
 from app.services.excel_export.utils.excel_utils import (
-    HEADER_FONT, YELLOW_FILL, LIGHT_RED_FILL, CENTER_ALIGN, GOJEK_FILL, GRAB_FILL, SHOPEE_FILL,
+    HEADER_FONT, YELLOW_FILL, EMPTY_MUTATION_FILL, CENTER_ALIGN, GOJEK_FILL, GRAB_FILL, SHOPEE_FILL,
     SHOPEEPAY_FILL, TIKTOK_FILL, CASH_FILL, DATE_FILL, DIFFERENCE_FILL,
     THIN_BORDER, set_column_widths
 )
@@ -342,7 +342,7 @@ class DailySheet(BaseSheet):
                     cell.number_format = '#,##0'
 
                 if headers[col-1].endswith(' Mutation'):
-                    cell.fill = LIGHT_RED_FILL if value is None else YELLOW_FILL
+                    cell.fill = EMPTY_MUTATION_FILL if value is None else YELLOW_FILL
 
                 if headers[col-1].endswith(' Difference'):
                     self._format_difference(cell, highlight=True)
