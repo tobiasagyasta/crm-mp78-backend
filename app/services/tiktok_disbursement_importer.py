@@ -29,9 +29,8 @@ AMOUNT_FIELDS = {
     'Platform incentive': 'platform_incentive',
     'Platform incentive refunds': 'platform_incentive_refunds',
 }
-REQUIRED_HEADERS = set(TEXT_FIELDS) | set(AMOUNT_FIELDS) | {
-    'Order creation date', 'Order payment date',
-}
+REQUIRED_HEADERS = set(TEXT_FIELDS) | set(AMOUNT_FIELDS) | {'Order creation date'}
+PAYMENT_DATE_HEADERS = ('Order payment date', 'Order settlement date')
 
 
 def _required_value(row, header):
@@ -41,7 +40,7 @@ def _required_value(row, header):
     return value
 
 
-def _parse_row(row):
+def _parse_row(row, payment_date_header):
     values = {field: _required_value(row, header) for header, field in TEXT_FIELDS.items()}
     for header, field in AMOUNT_FIELDS.items():
         value = _required_value(row, header)
@@ -50,7 +49,7 @@ def _parse_row(row):
         values[field] = Decimal(value)
     for header, field, fmt in (
         ('Order creation date', 'order_creation_date', '%m/%d/%Y %H:%M:%S'),
-        ('Order payment date', 'order_payment_date', '%m/%d/%Y'),
+        (payment_date_header, 'order_payment_date', '%m/%d/%Y'),
     ):
         value = _required_value(row, header)
         try:
@@ -66,7 +65,11 @@ def import_tiktok_disbursement_bytes(file_bytes, import_job_id=None, issues=None
     reader = csv.DictReader(StringIO(file_bytes.decode('utf-8-sig'), newline=''))
     if reader.fieldnames:
         reader.fieldnames = [name.strip() for name in reader.fieldnames]
-    missing = REQUIRED_HEADERS - set(reader.fieldnames or [])
+    headers = set(reader.fieldnames or [])
+    missing = REQUIRED_HEADERS - headers
+    payment_date_header = next((name for name in PAYMENT_DATE_HEADERS if name in headers), None)
+    if payment_date_header is None:
+        missing.add(' or '.join(PAYMENT_DATE_HEADERS))
     if missing:
         raise ValueError('Missing required CSV headers: ' + ', '.join(sorted(missing)))
 
@@ -92,7 +95,7 @@ def import_tiktok_disbursement_bytes(file_bytes, import_job_id=None, issues=None
             duplicates += 1
             continue
         try:
-            values = _parse_row(row)
+            values = _parse_row(row, payment_date_header)
             db.session.add(TiktokDisbursement(**values))
             seen.add(key)
             inserted += 1

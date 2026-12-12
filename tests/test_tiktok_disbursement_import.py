@@ -68,6 +68,14 @@ class TiktokDisbursementImportTest(TestCase):
         self.assertEqual(result['duplicate_rows'], len(self.rows))
         self.assertEqual(result['inserted_rows'], 0)
 
+    def test_settlement_date_header(self):
+        row = self.rows[0].copy()
+        row.pop('Order payment date')
+        row['Order settlement date'] = '11/18/2026'
+        result = import_tiktok_disbursement_bytes(csv_bytes([row]))
+        self.assertEqual(result['inserted_rows'], 1)
+        self.assertEqual(TiktokDisbursement.query.one().order_payment_date, date(2026, 11, 18))
+
     def test_duplicate_identity_and_invalid_rows(self):
         first = self.rows[0].copy()
         other_type = {**first, 'Type': 'Refund', 'Refund amount': '-12.50'}
