@@ -25,6 +25,8 @@ from app.controllers import webshop_controller
 from app.models.transaction_match import TransactionMatch
 from flask_cors import CORS
 
+# Hello world!
+
 def create_app():
     # Initialize environment variables
     init_env()
