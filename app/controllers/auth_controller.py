@@ -266,19 +266,15 @@ def login():
         additional_claims=additional_claims
     )
 
-     # Create a custom user response without outlets
     user_data = {
         'id': user.id,
         'username': user.username,
         'email': user.email,
         'role': user.role,
         'brands': [brand.name for brand in user.allowed_brands],
+        'outlets': [outlet.outlet_code for outlet in user.allowed_outlets],
         'is_active': user.is_active
     }
-    
-    # Only include outlets if the user has fewer than 3 brands
-    if len(user.allowed_brands) < 3:
-        user_data['outlets'] = [outlet.outlet_code for outlet in user.allowed_outlets]
     
     return jsonify({
         'access_token': access_token,
