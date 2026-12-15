@@ -14,6 +14,11 @@ import-jobs upload form and report-type filters:
 
 For PKB cash CSVs, include `outlet_code` and `brand_name` in the multipart
 form. They apply to every file in the request.
+Cash job counters cover candidate records only. Blank lines, blank/dash amounts,
+and recognized summary rows (cash balance, deposits, boxes, donuts, and Pukis
+Sisa) are excluded. Explicit numeric zero is a value. Pukis Sisa continues to
+be calculated from stock movements. Unknown labels and invalid values appear
+in the normal row-issue view.
 
 Use the same multipart `file` field, 202 response, job polling, counters, and
 issue views as the existing merchant import jobs. Multiple files create separate

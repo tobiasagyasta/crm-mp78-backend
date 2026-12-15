@@ -119,6 +119,37 @@ class MerchantImportJobsTest(TestCase):
         self.assertEqual((cash.outlet_code, cash.brand_name, cash.total), ('A', 'PKB', 1234))
         self.assertEqual(Pukis.query.one().pukis_product_type, 'klasik')
 
+    def test_cash_sheet_summaries_amounts_and_reimport(self):
+        from app.services.cash_report_importer import import_cash_report_bytes
+
+        content = (
+            '\ufeff\n Total; Keterangan 2;Tanggal;Keterangan 1\n'
+            '1.234,50;Supplies;1 Nov 2026;PENGELUARAN\n'
+            '1,234.50;Meals;1 Nov 2026;Pengeluaran\n'
+            '1,234.50;Meals;1 Nov 2026;Pengeluaran\n'
+            '2;;1 Nov 2026; pukis   retur \n'
+            '4;;1 Nov 2026;Pukis Sisa\n'
+            'MINUS;;1 Nov 2026;Setor Tunai\n'
+            ' - ;;1 Nov 2026;Penerimaan\n'
+            ';;1 Nov 2026;Pukis Free\n'
+            '0;;1 Nov 2026;Pukis Free KLASIK\n'
+            '1,,00;;1 Nov 2026;Penerimaan\n'
+            '99;;bad date;Penerimaan\n'
+            '3;;1 Nov 2026;Unrecognized\n'
+        ).encode()
+        issues = IssueCollector()
+        result = import_cash_report_bytes(content, 'A', 'PKB', issues)
+        self.assertEqual((result['cash_count'], result['pukis_count'], result['ignored_rows'],
+                          result['duplicate_rows'], result['processed_rows']), (2, 2, 4, 1, 8))
+        self.assertEqual([(i['row_number'], i['field_name']) for i in issues.pending],
+                         [(12, 'Total'), (13, 'Tanggal'), (14, 'Keterangan 1')])
+        self.assertTrue(all(r.total == Decimal('1234.50') for r in CashReport.query.all()))
+        db.session.commit()
+        retry = import_cash_report_bytes(content, 'A', 'PKB', IssueCollector())
+        self.assertEqual((retry['inserted_rows'], retry['duplicate_rows']), (0, 5))
+        with self.assertRaisesRegex(ValueError, 'Total column'):
+            import_cash_report_bytes(b'Tanggal,Keterangan 1,Keterangan 2\n', 'A', 'PKB', issues)
+
     def test_adjustment_duplicates_and_bad_rows(self):
         headers = ['Store ID', 'Store Name', 'Wallet Adjustment ID', 'Wallet Adjustment Time',
                    'Wallet Adjustment Amount', 'Wallet Adjustment Reason']

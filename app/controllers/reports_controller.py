@@ -13,7 +13,8 @@ from app.services.mutation_report_importer import import_mutation_report_bytes
 from app.services.tiktok_reconciliation import daily_rows, day_detail
 from app.models.expense_category import ExpenseCategory
 from app.models.income_category import IncomeCategory
-from app.models.pukis import Pukis
+from app.services.cash_report_importer import import_cash_report_bytes
+from app.services.import_job_issues import IssueCollector
 from app.models.tiktok_reports import TiktokReport
 from app.models.outlet_count_pkb import OutletCountPKB
 from app.models.ultra_voucher import VoucherReport
@@ -1436,143 +1437,18 @@ def upload_cash_report():
     if not outlet_code:
         return jsonify({'msg': 'Outlet code is required'}), 400
 
-    pukis_mapping = {
-        'Pukis Produksi': ('produksi', 'jumbo'),
-        'Pukis Terjual Total Jumbo': ('terjual', 'jumbo'),
-        'Pukis Retur': ('retur', 'jumbo'),
-        'Pukis Free': ('free', 'jumbo'),
-        'Pukis Produksi KLASIK': ('produksi', 'klasik'),
-        'Pukis Terjual Total KLASIK': ('terjual', 'klasik'),
-        'Pukis Retur KLASIK': ('retur', 'klasik'),
-        'Pukis Free KLASIK': ('free', 'klasik'),
-    }
-
+    issues = IssueCollector()
     try:
-        file_contents = file.read().decode('utf-8')
-        csv_file = StringIO(file_contents)
-        reader = csv.reader(csv_file)
-        reports = []
-        pukis_reports = []
-        skipped_duplicates = 0
-        skipped_pukis_duplicates = 0
-        debug_skipped = []
-        header = next(reader, None)  # Skip header row
-        for idx, row in enumerate(reader):
-            if len(row) < 5:
-                debug_skipped.append({
-                    'row_number': idx + 2,
-                    'reason': 'Not enough columns',
-                    'row': row
-                })
-                continue
-            date_str = row[0].strip()
-            keterangan1 = row[2].strip()
-            details = row[3].strip()
-            total_str = row[4].strip().replace('.', '').replace(',', '')
-            if not date_str or not keterangan1 or not total_str:
-                debug_skipped.append({
-                    'row_number': idx + 2,
-                    'reason': 'Missing required fields',
-                    'row': row
-                })
-                continue
-            # Handle Pukis rows
-            if keterangan1 in pukis_mapping:
-                try:
-                    tanggal = datetime.strptime(date_str, '%d %b %Y')
-                    amount = float(total_str)
-                    pukis_inventory_type, pukis_product_type = pukis_mapping[keterangan1]
-                    # Duplicate check for Pukis
-                    existing_pukis = Pukis.query.filter_by(
-                        tanggal=tanggal,
-                        outlet_code=outlet_code,
-                        brand_name=brand_name,
-                        pukis_inventory_type=pukis_inventory_type,
-                        pukis_product_type=pukis_product_type
-                    ).first()
-                    if existing_pukis:
-                        skipped_pukis_duplicates += 1
-                        debug_skipped.append({
-                            'row_number': idx + 2,
-                            'reason': 'Duplicate Pukis entry',
-                            'row': row
-                        })
-                        continue
-                    pukis_report = Pukis(
-                        tanggal=tanggal,
-                        outlet_code=outlet_code,
-                        brand_name=brand_name,
-                        pukis_inventory_type=pukis_inventory_type,
-                        pukis_product_type=pukis_product_type,
-                        amount=amount
-                    )
-                    pukis_reports.append(pukis_report)
-                except Exception as e:
-                    debug_skipped.append({
-                        'row_number': idx + 2,
-                        'reason': f'Pukis parse error: {str(e)}',
-                        'row': row
-                    })
-                continue  # Don't process as CashReport
-            # ...existing code for cash report rows...
-            type_str = keterangan1.lower()
-            if type_str not in ['penerimaan', 'pengeluaran']:
-                debug_skipped.append({
-                    'row_number': idx + 2,
-                    'reason': f'Unknown type: {type_str}',
-                    'row': row
-                })
-                continue
-            try:
-                date = datetime.strptime(date_str, '%d %b %Y')
-                total = float(total_str)
-            except Exception as e:
-                debug_skipped.append({
-                    'row_number': idx + 2,
-                    'reason': f'Parse error: {str(e)}',
-                    'row': row
-                })
-                continue
-            existing_record = CashReport.query.filter(
-                CashReport.tanggal == date,
-                CashReport.total == total,
-                CashReport.outlet_code == outlet_code
-            ).first()
-            if existing_record:
-                skipped_duplicates += 1
-                debug_skipped.append({
-                    'row_number': idx + 2,
-                    'reason': 'Duplicate entry',
-                    'row': row
-                })
-                continue
-            type_mapping = {
-                'penerimaan': 'income',
-                'pengeluaran': 'expense'
-            }
-            report = CashReport(
-                tanggal=date,
-                outlet_code=outlet_code,
-                brand_name=brand_name,
-                type=type_mapping[type_str],
-                details=details,
-                total=total
-            )
-            reports.append(report)
-        if reports:
-            db.session.bulk_save_objects(reports)
-        if pukis_reports:
-            db.session.bulk_save_objects(pukis_reports)
-        if reports or pukis_reports:
-            db.session.commit()
+        result = import_cash_report_bytes(file.read(), outlet_code, brand_name, issues)
+        db.session.commit()
         return jsonify({
             'msg': 'Reports uploaded successfully',
-            'cash_count': len(reports),
-            'pukis_count': len(pukis_reports),
-            'skipped_duplicates': skipped_duplicates,
-            'skipped_pukis_duplicates': skipped_pukis_duplicates,
-            'skipped_rows_debug': debug_skipped
+            **result,
+            'skipped_rows_debug': issues.preview,
         }), 201
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({'msg': str(exc)}), 400
     except IntegrityError:
         db.session.rollback()
         return jsonify({'msg': 'Duplicate entry error'}), 500
