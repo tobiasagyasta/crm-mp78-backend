@@ -2,6 +2,7 @@ from datetime import datetime
 
 from app.extensions import db, s3
 from app.models.import_job import ImportJob
+from app.services.cash_report_importer import import_cash_report_bytes
 from app.services.import_job_issues import IssueCollector
 from app.services.gojek_report_importer import import_gojek_report_bytes
 from app.services.grab_report_importer import import_grab_report_bytes
@@ -66,6 +67,10 @@ def process_report_import_job(import_job_id):
                 result = import_tiktok_report_bytes(file_bytes, import_job_id=import_job.id, issues=issues)
             elif import_job.report_type == 'tiktok_disbursement':
                 result = import_tiktok_disbursement_bytes(file_bytes, import_job_id=import_job.id, issues=issues)
+            elif import_job.report_type == 'cash':
+                metadata = import_job.extra_data or {}
+                result = import_cash_report_bytes(file_bytes, metadata.get('outlet_code'),
+                                                  metadata.get('brand_name'), issues)
             elif import_job.report_type == 'mutation':
                 extra_data = import_job.extra_data or {}
                 rekening_number = extra_data.get('rekening_number')

@@ -10,6 +10,10 @@ import-jobs upload form and report-type filters:
 | ShopeePay | `/import-jobs/upload/shopeepay` | `shopeepay` |
 | Qpon | `/import-jobs/upload/qpon` | `qpon` |
 | Webshop | `/import-jobs/upload/webshop` | `webshop` |
+| PKB cash (including Pukis inventory) | `/import-jobs/upload/cash` | `cash` |
+
+For PKB cash CSVs, include `outlet_code` and `brand_name` in the multipart
+form. They apply to every file in the request.
 
 Use the same multipart `file` field, 202 response, job polling, counters, and
 issue views as the existing merchant import jobs. Multiple files create separate

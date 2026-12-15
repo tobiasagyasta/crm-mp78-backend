@@ -145,6 +145,15 @@ def upload_tiktok_disbursement_import_job():
     return _upload_report_import_job('tiktok_disbursement')
 
 
+@import_jobs_bp.route('/upload/cash', methods=['POST'])
+def upload_cash_import_job():
+    outlet_code = request.form.get('outlet_code', '').strip()
+    brand_name = request.form.get('brand_name', '').strip()
+    if not outlet_code or not brand_name:
+        return jsonify({'msg': 'Outlet code and brand name are required'}), 400
+    return _upload_report_import_job('cash', {'outlet_code': outlet_code, 'brand_name': brand_name})
+
+
 @import_jobs_bp.route('/upload/mutation', methods=['POST'])
 def upload_mutation_import_job():
     rekening_number = request.form.get('rekening_number')

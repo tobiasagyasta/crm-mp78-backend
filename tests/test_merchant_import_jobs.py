@@ -9,6 +9,9 @@ from sqlalchemy import text
 
 from app.controllers.import_jobs_controller import import_jobs_bp
 from app.extensions import db
+from app.models.cash_reports import CashReport
+from app.models.import_job_issue import ImportJobIssue
+from app.models.pukis import Pukis
 from app.models.daily_merchant_totals import DailyMerchantTotal
 from app.models.import_job import ImportJob
 from app.models.maxim_report import MaximReport
@@ -39,7 +42,7 @@ class MerchantImportJobsTest(TestCase):
         self.app.register_blueprint(import_jobs_bp)
         self.context = self.app.app_context()
         self.context.push()
-        self.tables = [ImportJob, ShopeeReport, ShopeepayReport, QponReport,
+        self.tables = [ImportJob, ImportJobIssue, CashReport, Pukis, ShopeeReport, ShopeepayReport, QponReport,
                        WebshopReport, MaximReport, DailyMerchantTotal]
         for model in self.tables:
             model.__table__.create(db.engine)
@@ -83,6 +86,38 @@ class MerchantImportJobsTest(TestCase):
             self.assertEqual(ImportJob.query.filter_by(report_type=report_type).count(), 2)
             self.assertEqual(queue.enqueue.call_count, 2)
             self.assertEqual(self.app.test_client().post('/import-jobs/upload/' + route).status_code, 400)
+
+    def test_cash_upload_and_worker(self):
+        from app.workers.report_import_jobs import process_report_import_job
+
+        data = csv_bytes(['Date', '', 'Type', 'Details', 'Total'], [
+            ['10 Dec 2026', '', 'Penerimaan', 'Sales', '1.234'],
+            ['10 Dec 2026', '', 'Penerimaan', 'Sales', '1.234'],
+            ['10 Dec 2026', '', 'Pukis Free KLASIK', '', '2'],
+            ['invalid'],
+        ])
+        client = self.app.test_client()
+        url = '/import-jobs/upload/cash'
+        self.assertEqual(client.post(url, data={'file': (BytesIO(data), 'a.csv')}).status_code, 400)
+        with patch('app.controllers.import_jobs_controller.s3') as storage, \
+                patch('app.controllers.import_jobs_controller.get_import_queue') as queue:
+            storage.bucket = 'bucket'
+            queue.return_value.enqueue.return_value.id = 'rq-id'
+            response = client.post(url, data={'file': (BytesIO(data), 'cash.csv'),
+                                              'outlet_code': 'A', 'brand_name': 'PKB'})
+        self.assertEqual(response.status_code, 202)
+        job_id = response.json['jobs'][0]['import_job_id']
+        with patch('app.create_app', return_value=self.app), \
+                patch('app.workers.report_import_jobs.s3') as storage:
+            storage.client.get_object.return_value = {'Body': BytesIO(data)}
+            process_report_import_job(job_id)
+        job = db.session.get(ImportJob, job_id)
+        self.assertEqual((job.status, job.processed_rows, job.inserted_rows, job.duplicate_rows,
+                          job.non_duplicate_skipped_rows), ('completed', 4, 2, 1, 1))
+        self.assertEqual(ImportJobIssue.query.one().row_number, 5)
+        cash = CashReport.query.one()
+        self.assertEqual((cash.outlet_code, cash.brand_name, cash.total), ('A', 'PKB', 1234))
+        self.assertEqual(Pukis.query.one().pukis_product_type, 'klasik')
 
     def test_adjustment_duplicates_and_bad_rows(self):
         headers = ['Store ID', 'Store Name', 'Wallet Adjustment ID', 'Wallet Adjustment Time',
