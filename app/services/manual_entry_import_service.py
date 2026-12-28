@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import calendar
 import csv
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -22,6 +23,7 @@ EXPENSE_CATEGORY_COLUMNS = (
 )
 MAYORA_EXPENSE_CATEGORY_ID = 24
 MAYORA_OUTLET_COLUMN = "OUTLET NAME (GOJEK)"
+MAYORA_DATE_COLUMN = "TGL"
 MAYORA_IGNORED_OUTLET_NAMES = {"total"}
 CSV_COLUMN_TO_EXPENSE_CATEGORY = {
     "Admin Kantor": "Admin Kantor",
@@ -55,6 +57,7 @@ def _normalize_key(value: str) -> str:
 
 
 MAYORA_OUTLET_COLUMN_KEY = _normalize_key(MAYORA_OUTLET_COLUMN)
+MAYORA_DATE_COLUMN_KEY = _normalize_key(MAYORA_DATE_COLUMN)
 
 
 def parse_uploaded_date(value: str | None) -> date:
@@ -164,6 +167,23 @@ def resolve_current_month_closing_date_range(
     start_date = date(start_year, start_month, min(start_day, _month_last_day(start_year, start_month)))
     end_date = date(end_year, end_month, min(end_day, _month_last_day(end_year, end_month)))
     return start_date, end_date, False
+
+
+def _parse_mayora_row_date(value: str, uploaded_date: date, row_number: int) -> date:
+    raw_value = _clean_str(value)
+    match = re.fullmatch(r"(\d{1,2})-([a-zA-Z]{3})", raw_value)
+    month_names = {name.lower(): month for month, name in enumerate(calendar.month_abbr) if name}
+    month = month_names.get(match.group(2).lower()) if match else None
+    if month is None:
+        raise ValueError(f"Invalid TGL '{raw_value}' at CSV row {row_number}; expected D-Mon.")
+
+    # The CSV has no year. Treat dates in later months than the upload month
+    # as belonging to the preceding year (e.g. Dec when uploaded in Jan).
+    year = uploaded_date.year - (month > uploaded_date.month)
+    try:
+        return date(year, month, int(match.group(1)))
+    except ValueError as exc:
+        raise ValueError(f"Invalid TGL '{raw_value}' at CSV row {row_number}.") from exc
 
 
 def _build_description(start_date: date, end_date: date) -> str:
@@ -285,7 +305,7 @@ def _read_adm_csv_rows(file_contents: str) -> list[dict[str, str]]:
     return list(reader)
 
 
-def _read_mayora_csv_rows(file_contents: str) -> tuple[list[str], list[dict[str, str]]]:
+def _read_mayora_csv_rows(file_contents: str) -> tuple[list[str], list[dict[str, str]], int]:
     csv_file = StringIO(file_contents)
     raw_reader = csv.reader(csv_file)
     rows = list(raw_reader)
@@ -314,7 +334,7 @@ def _read_mayora_csv_rows(file_contents: str) -> tuple[list[str], list[dict[str,
         padded_row = row + [""] * (len(headers) - len(row))
         data_rows.append(dict(zip(headers, padded_row[: len(headers)])))
 
-    return headers, data_rows
+    return headers, data_rows, header_index + 2
 
 
 def import_manual_entries_from_mayora_csv_content(
@@ -322,8 +342,15 @@ def import_manual_entries_from_mayora_csv_content(
     uploaded_date: date,
     source_name: str | None = None,
 ) -> dict[str, object]:
-    headers, rows = _read_mayora_csv_rows(file_contents)
-    product_columns = [header for header in headers if header != MAYORA_OUTLET_COLUMN]
+    headers, rows, first_data_row_number = _read_mayora_csv_rows(file_contents)
+    date_column = next(
+        (header for header in headers if _normalize_key(header) == MAYORA_DATE_COLUMN_KEY),
+        None,
+    )
+    product_columns = [
+        header for header in headers
+        if header != MAYORA_OUTLET_COLUMN and header != date_column and header
+    ]
     outlets_by_name, duplicate_outlet_names = _load_outlets_by_gojek_name()
 
     payloads: list[ManualEntryImportPayload] = []
@@ -333,14 +360,21 @@ def import_manual_entries_from_mayora_csv_content(
     processed_rows = 0
     skipped_total_rows = 0
 
-    for row_number, row in enumerate(rows, start=3):
+    for row_number, row in enumerate(rows, start=first_data_row_number):
         outlet_name = _clean_str(row.get(MAYORA_OUTLET_COLUMN))
         normalized_outlet_name = _normalize_key(outlet_name)
-        if normalized_outlet_name == "":
-            continue
-        if normalized_outlet_name in MAYORA_IGNORED_OUTLET_NAMES:
+        if normalized_outlet_name in MAYORA_IGNORED_OUTLET_NAMES or (
+            normalized_outlet_name == "" and date_column
+            and _normalize_key(row.get(date_column, "")) in MAYORA_IGNORED_OUTLET_NAMES
+        ):
             skipped_total_rows += 1
             continue
+        if normalized_outlet_name == "":
+            continue
+        row_date = (
+            _parse_mayora_row_date(row.get(date_column, ""), uploaded_date, row_number)
+            if date_column else None
+        )
         if normalized_outlet_name in duplicate_outlet_names:
             ambiguous_outlet_names.add(outlet_name)
             continue
@@ -351,9 +385,12 @@ def import_manual_entries_from_mayora_csv_content(
             continue
 
         processed_rows += 1
-        start_date, end_date, used_fallback = resolve_current_month_closing_date_range(
-            outlet.closing_date, uploaded_date
-        )
+        if row_date is not None:
+            start_date, end_date, used_fallback = row_date, row_date, False
+        else:
+            start_date, end_date, used_fallback = resolve_current_month_closing_date_range(
+                outlet.closing_date, uploaded_date
+            )
         if used_fallback:
             fallback_calendar_ranges += 1
 
