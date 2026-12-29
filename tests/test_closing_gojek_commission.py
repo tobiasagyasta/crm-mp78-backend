@@ -9,6 +9,24 @@ from app.services.excel_export.sheets.closing_sheet import ClosingSheet
 
 
 class ClosingGojekCommissionTest(TestCase):
+    def test_admin_grab_management_label_matches_commission_rate(self):
+        for brand, code, expected in (
+            ('MPR', 'MPR_DIPATIUKUR', 'Grab Manag 8% (GrabFood)'),
+            ('Martabak 777 Sinar Bulan', 'MARTABAK 777 SINAR BULAN BTR_1', 'Grab Manag 8% (GrabFood)'),
+            ('Other', 'SUNTER__1', 'Grab Manag 8% (GrabFood)'),
+            ('Martabak 777 Sinar Bulan', 'OTHER_OUTLET', 'Grab Manag 1%'),
+        ):
+            with self.subTest(brand=brand, code=code):
+                sheet = ClosingSheet(Workbook(), {
+                    'outlet': SimpleNamespace(brand=brand, outlet_code=code),
+                })
+                sheet.grab_management_cell = 'N7'
+                sheet._write_admin_documentation_section()
+                row = sheet.documentation_row
+                col = sheet.documentation_col_start
+                self.assertEqual(sheet.ws.cell(row, col).value, expected)
+                self.assertEqual(sheet.ws.cell(row, col + 1).value, '=N7')
+
     def test_mpr_grand_total_includes_gojek_after_gofood_commission(self):
         for brand in ('MPR', 'MPR Mandiri', 'MPR Non MP78'):
             with self.subTest(brand=brand):

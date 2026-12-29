@@ -768,7 +768,7 @@ class ClosingSheet(BaseSheet):
         expense_col_start = self.store_id_col_start or 1
         checklist_col_start = self.rekening_col_start or (expense_col_start + 4)
         expense_rows = [
-            ('Grab Manag 8% (GrabFood)' if self._uses_food_payment_split() else 'Grab Manag 1%',
+            ('Grab Manag 8% (GrabFood)' if self._is_mpr_brand() or self._uses_food_payment_split() else 'Grab Manag 1%',
              f'={self.grab_management_cell}' if self.grab_management_cell else None),
             ('Adm Kantor', None),
             ('Adm Gudang', None),
