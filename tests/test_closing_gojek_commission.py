@@ -12,8 +12,8 @@ class ClosingGojekCommissionTest(TestCase):
     def test_admin_grab_management_label_matches_commission_rate(self):
         for brand, code, expected in (
             ('MPR', 'MPR_DIPATIUKUR', 'Grab Manag 8% (GrabFood)'),
-            ('Martabak 777 Sinar Bulan', 'MARTABAK 777 SINAR BULAN BTR_1', 'Grab Manag 8% (GrabFood)'),
-            ('Other', 'SUNTER__1', 'Grab Manag 8% (GrabFood)'),
+            ('Martabak 777 Sinar Bulan', 'MARTABAK 777 SINAR BULAN BTR_1', 'Grab Manag 1% (GrabFood)'),
+            ('MP78', 'SUNTER__1', 'Grab Manag 1/74 (GrabFood)'),
             ('Martabak 777 Sinar Bulan', 'OTHER_OUTLET', 'Grab Manag 1%'),
         ):
             with self.subTest(brand=brand, code=code):

@@ -257,25 +257,36 @@ class DailySheet(BaseSheet):
         return mpr_calc.shopee_sheet_value(totals, 'ShopeePay', self.data['outlet'].brand)
 
     def _get_grab_net_ac_value(self, totals):
-        if self._is_mpr_brand() or self._uses_food_payment_split():
+        if self._is_mpr_brand():
             return mpr_calc.mpr_ac_value_for_header(totals, 'Grab_Net')
+        if self._uses_food_payment_split():
+            return mpr_calc.grab_net_ac_value(totals, self._get_split_grab_commission_rate())
 
         return mpr_calc.grab_payout_after_commission(totals, mpr_calc.non_mpr_grab_rate(self.data['outlet'].brand))
 
+    def _get_split_grab_commission_rate(self):
+        return (mpr_calc.MPR_GRAB_MANAGEMENT_COMMISSION_RATE if self._is_mpr_brand()
+                else mpr_calc.non_mpr_grab_rate(self.data['outlet'].brand))
+
+    def _get_split_gojek_commission_rate(self):
+        return (self.MPR_COMMISSION_RATE if self._is_mpr_brand()
+                else mpr_calc.MANAGEMENT_COMMISSION_RATE)
+
     def _get_gofood_commission_value(self, totals):
-        return self._get_gofood_value(totals) * self.MPR_COMMISSION_RATE
+        return self._get_gofood_value(totals) * self._get_split_gojek_commission_rate()
 
     def _get_gojek_net_mutation_ac_value(self, totals):
-        return self._get_value_with_mutation_fallback(totals, 'Gojek_Mutation', 'Gojek_Net') * mpr_calc.MPR_STANDARD_NET_RATE
+        value = self._get_value_with_mutation_fallback(totals, 'Gojek_Mutation', 'Gojek_Net')
+        return value * (1 - self._get_split_gojek_commission_rate())
 
     def _get_gofood_gojek_qris_ac_value(self, totals):
-        return (self._get_gofood_value(totals) * mpr_calc.MPR_STANDARD_NET_RATE) + self._get_gojek_qris_value(totals)
+        return (self._get_gofood_value(totals) * (1 - self._get_split_gojek_commission_rate())) + self._get_gojek_qris_value(totals)
 
     def _get_grabfood_commission_value(self, totals):
-        return mpr_calc.grab_payout_commission(totals)
+        return mpr_calc.grab_payout_commission(totals, self._get_split_grab_commission_rate())
 
     def _get_grabfood_ovo_ac_value(self, totals):
-        return mpr_calc.grab_net_ac_value(totals)
+        return mpr_calc.grab_net_ac_value(totals, self._get_split_grab_commission_rate())
 
     def _get_standard_net_ac_value(self, totals, net_key):
         if net_key == 'Tiktok_Net':

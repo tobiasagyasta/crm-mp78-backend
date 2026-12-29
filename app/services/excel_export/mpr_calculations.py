@@ -157,9 +157,9 @@ def grabfood_payout(totals):
     return payout - totals.get('GrabOVO_Net', 0)
 
 
-def grab_payout_commission(totals):
+def grab_payout_commission(totals, rate=MPR_GRAB_MANAGEMENT_COMMISSION_RATE):
     food = grabfood_payout(totals)
-    return None if food is None else food * MPR_GRAB_MANAGEMENT_COMMISSION_RATE
+    return None if food is None else food * rate
 
 
 def grab_payout_after_commission(totals, rate):
@@ -167,9 +167,9 @@ def grab_payout_after_commission(totals, rate):
     return None if payout is None else payout - payout * rate
 
 
-def grab_net_ac_value(totals):
+def grab_net_ac_value(totals, rate=MPR_GRAB_MANAGEMENT_COMMISSION_RATE):
     payout = grab_income(totals)
-    return None if payout is None else payout - grab_payout_commission(totals)
+    return None if payout is None else payout - grab_payout_commission(totals, rate)
 
 
 def shopee_net_value(totals, is_mpr=False):
