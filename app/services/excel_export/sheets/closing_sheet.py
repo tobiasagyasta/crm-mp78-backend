@@ -13,10 +13,6 @@ from datetime import datetime
 import re
 
 class ClosingSheet(BaseSheet):
-    FOOD_PAYMENT_SPLIT_OUTLET_CODES = {
-        'MARTABAK 777 SINAR BULAN BTR_1',
-        'SUNTER__1',
-    }
     NON_COMMISSION_BRANDS = {
         'Es Ce Hun Tiau & Bongko Wendy',
     }
@@ -963,8 +959,7 @@ class ClosingSheet(BaseSheet):
         return mpr_calc.is_mpr_brand(self.data['outlet'].brand)
 
     def _uses_food_payment_split(self):
-        code = getattr(self.data['outlet'], 'outlet_code', None)
-        return (code or '').strip() in self.FOOD_PAYMENT_SPLIT_OUTLET_CODES
+        return mpr_calc.uses_food_payment_split(self.data['outlet'])
 
     def _is_non_commission_brand(self):
         return self.data['outlet'].brand in self.NON_COMMISSION_BRANDS

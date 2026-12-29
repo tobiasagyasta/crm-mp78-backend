@@ -137,6 +137,23 @@ class DailySheet(BaseSheet):
         base_headers.insert(base_headers.index('Grab Pencairan') + 1, 'Grab Mutation')
         base_headers.insert(base_headers.index('Grab Mutation') + 1, 'Grab Difference')
         base_headers.insert(base_headers.index('Tiktok Net') + 1, 'Tiktok Pencairan')
+        if self._uses_food_payment_split() and not self._is_mpr_brand():
+            gojek_index = (base_headers.index('Gojek Net (ac)')
+                           if 'Gojek Net (ac)' in base_headers
+                           else base_headers.index('Gojek Difference') + 1)
+            if 'Gojek Net (ac)' in base_headers:
+                base_headers.pop(gojek_index)
+            base_headers[gojek_index:gojek_index] = [
+                'Gofood Commission', 'Gojek Net Mutation (ac)', 'GoFood x QRIS (ac)',
+            ]
+            grab_index = (base_headers.index('Grab Net (ac)')
+                          if 'Grab Net (ac)' in base_headers
+                          else base_headers.index('Grab Difference') + 1)
+            if 'Grab Net (ac)' in base_headers:
+                base_headers.pop(grab_index)
+            base_headers[grab_index:grab_index] = [
+                'Grab Commission', 'GrabFood x OVO (ac)',
+            ]
         return base_headers
 
     def _add_mp78_management_ac_headers(self, headers):
@@ -165,6 +182,9 @@ class DailySheet(BaseSheet):
 
     def _is_mpr_brand(self):
         return mpr_calc.is_mpr_brand(self.data['outlet'].brand)
+
+    def _uses_food_payment_split(self):
+        return mpr_calc.uses_food_payment_split(self.data['outlet'])
 
     def _is_non_commission_brand(self):
         return self.data['outlet'].brand in self.NON_COMMISSION_BRANDS
@@ -237,7 +257,7 @@ class DailySheet(BaseSheet):
         return mpr_calc.shopee_sheet_value(totals, 'ShopeePay', self.data['outlet'].brand)
 
     def _get_grab_net_ac_value(self, totals):
-        if self._is_mpr_brand():
+        if self._is_mpr_brand() or self._uses_food_payment_split():
             return mpr_calc.mpr_ac_value_for_header(totals, 'Grab_Net')
 
         return mpr_calc.grab_payout_after_commission(totals, mpr_calc.non_mpr_grab_rate(self.data['outlet'].brand))

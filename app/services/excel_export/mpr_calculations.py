@@ -14,10 +14,18 @@ ENABLE_MP78_MANAGEMENT_AC = True
 ENABLE_SHOPEE_COMMISSION = True
 ENABLE_CLOSING_TIKTOK_SETTLEMENT_SHIFT = True
 MPR_BRANDS = ("MPR", "MPR Mandiri", "MPR Non MP78")
+FOOD_PAYMENT_SPLIT_OUTLET_CODES = frozenset({
+    'MARTABAK 777 SINAR BULAN BTR_1',
+    'SUNTER__1',
+})
 
 
 def is_mpr_brand(brand):
     return (brand or '').strip() in MPR_BRANDS
+
+
+def uses_food_payment_split(outlet):
+    return (getattr(outlet, 'outlet_code', None) or '').strip() in FOOD_PAYMENT_SPLIT_OUTLET_CODES
 
 
 def is_mp78_brand(brand):
