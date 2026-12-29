@@ -22,6 +22,7 @@ Kelompok **MPR** meliputi MPR, MPR Mandiri, dan MPR Non MP78. Jika laporan outle
 - **Es Ce Hun Tiau & Bongko Wendy:** tidak ada kolom harian (ac). Closing tidak memotong komisi Gojek, Grab, Shopee, atau Qpon. Nilai TikTok di closing tetap dipotong 5%; Webshop memakai net setelah potongan saat impor.
 - **Pukis & Martabak Kota Baru:** *Closing Pukis* tidak memotong komisi tambahan. Gojek memakai mutasi atau net; Grab memakai pencairan atau net; Shopee dan TikTok memakai net; Qpon memakai mutasi yang cocok atau nilai tagihan. Di lembar harian, Gojek (ac) dan Qpon (ac) masing-masing memakai 1%; Grab tampil tanpa kolom (ac).
 - **MP78, Martabak 777 Sinar Bulan, dan Martabak 999 Asli Bandung:** kolom *Grab (net)* pada closing menunjukkan nilai sebelum komisi; komisi Grab dicatat sebagai pengeluaran.
+- **Outlet `MARTABAK 777 SINAR BULAN BTR_1` dan `SUNTER__1` saja:** pada *Closing Sheet*, komisi GoFood dan GrabFood masing-masing 8%, sedangkan QRIS dan OVO 0%. GrabFood dihitung dari pencairan (atau Grab Net jika pencairan tidak tersedia) dikurangi OVO. Komisi Grab dicatat sebagai pengeluaran; outlet lain dari merek yang sama tetap memakai tarif standarnya. Pada outlet pertama, kolom *Grab (net)* tetap menampilkan nilai sebelum komisi.
 - **TikTok dan Qpon:** untuk MP78 dan kelompok MPR, closing mencatat pesanan TikTok dan tagihan Qpon **7 hari setelah tanggal asal**. Merek lain tidak memakai pergeseran ini.
 
 ## Contoh: kapan memakai Grab Net?

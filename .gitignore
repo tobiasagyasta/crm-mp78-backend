@@ -53,6 +53,9 @@ Thumbs.db
 
 # Scripts
 scripts/
+!scripts/
+scripts/*
+!scripts/tiktok_orders_codes/
 
 # Migrations
 migrations/
@@ -69,3 +72,5 @@ app/services/qpon_importer.py
 .codex
 /docs/*
 !/docs/panduan-komisi-admin.md
+scripts/tiktok_orders_codes/Orders2026-11-20_2026-12-20.csv
+scripts/tiktok_orders_codes/Orders2026-11-21_2026-12-21.csv

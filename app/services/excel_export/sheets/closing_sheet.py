@@ -13,6 +13,10 @@ from datetime import datetime
 import re
 
 class ClosingSheet(BaseSheet):
+    FOOD_PAYMENT_SPLIT_OUTLET_CODES = {
+        'MARTABAK 777 SINAR BULAN BTR_1',
+        'SUNTER__1',
+    }
     NON_COMMISSION_BRANDS = {
         'Es Ce Hun Tiau & Bongko Wendy',
     }
@@ -246,6 +250,13 @@ class ClosingSheet(BaseSheet):
         if self._uses_grab_net_closing_label():
             platform_definitions = [
                 ('Grab (net)', 'Grab_Net_Raw', report_type)
+                if header == 'Grab_Net' and report_type == 'main'
+                else (name, header, report_type)
+                for name, header, report_type in platform_definitions
+            ]
+        elif self._uses_food_payment_split():
+            platform_definitions = [
+                ('Grab (ac)', header, report_type)
                 if header == 'Grab_Net' and report_type == 'main'
                 else (name, header, report_type)
                 for name, header, report_type in platform_definitions
@@ -676,11 +687,15 @@ class ClosingSheet(BaseSheet):
         if header == 'Gojek_Mutation':
             if report_type == 'mpr' or self._is_mpr_brand():
                 return 1 - mpr_calc.MPR_STANDARD_NET_RATE
+            if self._uses_food_payment_split():
+                return mpr_calc.MPR_GRAB_MANAGEMENT_COMMISSION_RATE
             return mpr_calc.MANAGEMENT_COMMISSION_RATE
         if header == 'Grab_Net':
             if report_type == 'mpr':
                 return 1 - mpr_calc.MPR_STANDARD_NET_RATE
             return self._get_grab_management_commission_rate()
+        if header == 'Grab_Net_Raw' and self._uses_food_payment_split():
+            return mpr_calc.MPR_GRAB_MANAGEMENT_COMMISSION_RATE
         if header == self.TIKTOK_NET_HEADER:
             outlet = self._get_outlet_for_report_type(report_type)
             return mpr_calc.tiktok_commission_rate_for_brand(outlet.brand)
@@ -757,7 +772,8 @@ class ClosingSheet(BaseSheet):
         expense_col_start = self.store_id_col_start or 1
         checklist_col_start = self.rekening_col_start or (expense_col_start + 4)
         expense_rows = [
-            ('Grab Manag 1%', f'={self.grab_management_cell}' if self.grab_management_cell else None),
+            ('Grab Manag 8% (GrabFood)' if self._uses_food_payment_split() else 'Grab Manag 1%',
+             f'={self.grab_management_cell}' if self.grab_management_cell else None),
             ('Adm Kantor', None),
             ('Adm Gudang', None),
             ('Sosmed', None),
@@ -915,8 +931,12 @@ class ClosingSheet(BaseSheet):
         if self._is_mpr_brand() and header == 'Gojek_Mutation':
             return self._get_mpr_gojek_ac_display_value('main', date)
         if header == 'Gojek_Mutation':
+            if self._uses_food_payment_split():
+                return (mpr_calc.gofood_value(totals) * mpr_calc.MPR_STANDARD_NET_RATE) + mpr_calc.gojek_qris_value(totals)
             return mpr_calc.management_net_ac_value(totals, 'Gojek_Net', 'Gojek_Mutation')
         if header == 'Grab_Net':
+            if self._uses_food_payment_split():
+                return mpr_calc.grab_net_ac_value(totals)
             rate = mpr_calc.non_mpr_grab_rate(self.data['outlet'].brand)
             return mpr_calc.grab_payout_after_commission(totals, rate)
         if header == 'Shopee_Mutation':
@@ -942,6 +962,10 @@ class ClosingSheet(BaseSheet):
     def _is_mpr_brand(self):
         return mpr_calc.is_mpr_brand(self.data['outlet'].brand)
 
+    def _uses_food_payment_split(self):
+        code = getattr(self.data['outlet'], 'outlet_code', None)
+        return (code or '').strip() in self.FOOD_PAYMENT_SPLIT_OUTLET_CODES
+
     def _is_non_commission_brand(self):
         return self.data['outlet'].brand in self.NON_COMMISSION_BRANDS
 
@@ -949,7 +973,7 @@ class ClosingSheet(BaseSheet):
         return self._is_mp78_brand() and mpr_calc.ENABLE_MP78_MANAGEMENT_AC
 
     def _get_grab_management_commission_rate(self):
-        if self._is_mpr_brand():
+        if self._is_mpr_brand() or self._uses_food_payment_split():
             return mpr_calc.MPR_GRAB_MANAGEMENT_COMMISSION_RATE
         return mpr_calc.non_mpr_grab_rate(self.data['outlet'].brand)
 
@@ -963,7 +987,7 @@ class ClosingSheet(BaseSheet):
         return mpr_calc.tiktok_commission_rate_for_brand(self.data['outlet'].brand)
 
     def _get_grab_management_commission_expense(self, grab_net_total):
-        if self._is_mpr_brand():
+        if self._is_mpr_brand() or self._uses_food_payment_split():
             return self._get_mpr_grabfood_commission_expense()
 
         return (grab_net_total or 0) * self._get_grab_management_commission_rate()
@@ -975,6 +999,8 @@ class ClosingSheet(BaseSheet):
     def _get_grab_management_commission_label(self):
         if self._is_mpr_brand():
             return 'Grab Manag MPR'
+        if self._uses_food_payment_split():
+            return 'Grab Manag 8% (GrabFood)'
 
         return 'Grab Manag 1%'
 
@@ -1215,6 +1241,18 @@ class ClosingSheet(BaseSheet):
             return [
                 ('Gojek (ac)', self.MPR_GOJEK_AC_HEADER, 'main'),
                 ('Grab', self.MPR_GRAB_AC_HEADER, 'main'),
+                ('ShopeeFood', 'Shopee_Mutation', 'main'),
+                ('ShopeePay', 'ShopeePay_Mutation', 'main'),
+                ('Tiktok', 'Tiktok_Net', 'main'),
+                ('Qpon (ac)', self.QPON_AC_HEADER, 'main'),
+                ('Webshop', 'Webshop_Net', 'main'),
+                ('Maxim', 'Maxim_Net', 'main'),
+            ]
+
+        if self._uses_food_payment_split():
+            return [
+                ('Gojek (ac)', 'Gojek_Mutation', 'main'),
+                ('Grab', 'Grab_Net', 'main'),
                 ('ShopeeFood', 'Shopee_Mutation', 'main'),
                 ('ShopeePay', 'ShopeePay_Mutation', 'main'),
                 ('Tiktok', 'Tiktok_Net', 'main'),
